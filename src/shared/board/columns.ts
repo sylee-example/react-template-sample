@@ -1,4 +1,6 @@
 import type { CellClassParams, ColDef, EditableCallbackParams, HeaderClassParams } from 'ag-grid-community';
+import { InputEditor } from './editors/InputEditor';
+import { SelectEditor } from './editors/SelectEditor';
 import type { BoardColumn } from './types';
 
 type ClassValue = string | string[] | null | undefined;
@@ -29,15 +31,16 @@ function kindDef<T>({ kind = 'text', options = [] }: BoardColumn<T>): ColDef<T> 
   if (kind === 'select') {
     const label = (value: unknown) => options.find((option) => option.value === value)?.label ?? String(value ?? '');
     return {
-      // 입력을 시작하면 바로 목록이 열려 한 번 클릭 편집에서도 추가 클릭이 필요 없음
-      cellEditor: 'agRichSelectCellEditor',
-      cellEditorParams: { values: options.map((option) => option.value), formatValue: label },
+      cellEditor: SelectEditor,
+      cellEditorParams: { options },
+      // 목록에서 방향키와 Enter로 고를 수 있게 grid의 키 처리를 막음
+      suppressKeyboardEvent: ({ editing, event }) => editing && ['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key),
       filter: 'agSetColumnFilter',
       filterParams: { valueFormatter: ({ value }: { value: unknown }) => label(value) },
       valueFormatter: ({ value }) => label(value),
     };
   }
-  return { cellEditor: 'agTextCellEditor', filter: 'agTextColumnFilter', cellClass: 'excelText' };
+  return { cellEditor: InputEditor, filter: 'agTextColumnFilter', cellClass: 'excelText' };
 }
 
 export function toColDefs<T>(
@@ -53,6 +56,10 @@ export function toColDefs<T>(
     return {
       ...base,
       ...(colDef as ColDef<T>),
+      cellEditorParams:
+        typeof column.cellEditorParams === 'function'
+          ? column.cellEditorParams
+          : { ...base.cellEditorParams, ...column.cellEditorParams },
       cellClass: mergeClass<CellClassParams<T>>(base.cellClass as ClassValue, column.cellClass),
       headerClass: mergeClass<HeaderClassParams<T>>(base.headerClass as ClassValue, column.headerClass),
       // 편집 중에는 값 수정으로 행이 이동하거나 사라지지 않게 정렬, 필터를 잠금

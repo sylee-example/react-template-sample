@@ -99,6 +99,41 @@ export const Route = createFileRoute('/products')({ component: ProductsPage });
 | 컬럼 `editable: false` | 편집 불가 |
 | 컬럼 `cellClass`, `cellClassRules`, tooltip | AG Grid 설정 그대로. 기본 설정에 더해짐 (`valueSetter`는 지정 불가) |
 
+## cell 입력 컴포넌트 (custom editor)
+
+| 컬럼 `kind` | 편집 모드 입력 |
+|---|---|
+| `text` | antd `Input` (`shared/board/editors/InputEditor.tsx`) |
+| `select` | antd `Select` (`shared/board/editors/SelectEditor.tsx`). 항목이 많으면 `cellEditorParams: { showSearch: true }` |
+| `number`, `date` | AG Grid 기본 입력 |
+
+직접 만든 컴포넌트는 컬럼의 `cellEditor`에 넣는다. 추가 값은 `cellEditorParams`로 전달한다.
+
+```tsx
+import type { CustomCellEditorProps } from 'ag-grid-react';
+
+function UpperCaseEditor({ value, onValueChange }: CustomCellEditorProps<Product, string>) {
+  return <input autoFocus value={value ?? ''} onChange={(e) => onValueChange(e.target.value.toUpperCase())} />;
+}
+
+const columns: BoardColumn<Product>[] = [{ field: 'code', headerName: '코드', cellEditor: UpperCaseEditor }];
+```
+
+- 값이 바뀔 때마다 `onValueChange`를 호출한다. 저장과 검증은 template이 처리한다.
+- 고르는 즉시 편집을 끝내려면 `onValueChange` 다음에 `stopEditing()`을 호출한다.
+- dropdown, 달력처럼 cell 밖에 그리는 요소에는 `ag-custom-component-popup` class를 붙인다. 없으면 클릭하는 순간 편집이 끝난다.
+- 방향키나 Enter를 컴포넌트가 직접 써야 하면 컬럼에 `suppressKeyboardEvent`를 준다.
+
+## 커밋 규칙
+
+husky가 커밋할 때 commitlint로 메시지를 검사한다. `pnpm install` 하면 hook이 설치된다.
+
+```
+<type>: <설명>     예) feat: 검색 영역 추가
+```
+
+type: `feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert`
+
 ## 특이한 화면: 부품 직접 조립
 
 `BoardPage`를 고치지 말고 `shared/board`의 부품을 조립한다.
