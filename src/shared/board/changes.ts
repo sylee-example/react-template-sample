@@ -54,9 +54,12 @@ export function toggleDelete<T>(draft: Draft<T>, rowId: RowKey<T>, ids: string[]
   const created = new Set(draft.created);
   const deleted = new Set(draft.deleted);
   const removed = new Set<string>();
+  // 선택이 모두 삭제 표시일 때만 해제하고, 하나라도 아니면 모두 삭제 표시
+  const unmark = ids.every((id) => deleted.has(id));
   ids.forEach((id) => {
     if (created.delete(id)) removed.add(id);
-    else if (!deleted.delete(id)) deleted.add(id);
+    else if (unmark) deleted.delete(id);
+    else deleted.add(id);
   });
   return { ...draft, rows: draft.rows.filter((row) => !removed.has(idOf(row, rowId))), created, deleted };
 }

@@ -56,8 +56,8 @@ export function DataGrid<T>({
 }: DataGridProps<T>) {
   const gridRef = useRef<AgGridReact<T>>(null);
   // AG Grid callback은 자식 effect에서 실행되므로 render 시점에 최신값을 담아 둠
-  const stateRef = useRef({ rowStatus, errors });
-  stateRef.current = { rowStatus, errors };
+  const stateRef = useRef({ rowStatus, errors, onEdit });
+  stateRef.current = { rowStatus, errors, onEdit };
   const previousRef = useRef(new Map<string, { status: RowStatus; data: T }>());
 
   const statusOf = (id: string | undefined): RowStatus =>
@@ -73,6 +73,12 @@ export function DataGrid<T>({
             ...colDef,
             cellClassRules: { 'board-cell-error': ({ data }) => !!errorOf(data) },
             tooltipValueGetter: ({ data }) => errorOf(data),
+            // grid의 data는 직접 바꾸지 않고 변경만 알림.
+            // grid event는 비동기라 저장 직전 값이 빠지므로 동기 호출되는 valueSetter를 사용
+            valueSetter: ({ node, newValue }) => {
+              if (node?.id) stateRef.current.onEdit?.(node.id, String(colDef.field) as keyof T & string, newValue);
+              return false;
+            },
           };
         },
       ),
@@ -144,10 +150,6 @@ export function DataGrid<T>({
         defaultColDef={DEFAULT_COL_DEF as ColDef<T>}
         getRowId={({ data }) => String(data[rowId])}
         loading={loading}
-        readOnlyEdit
-        onCellEditRequest={({ node, colDef, newValue }) => {
-          if (node.id && colDef.field) onEdit?.(node.id, String(colDef.field) as keyof T & string, newValue);
-        }}
         stopEditingWhenCellsLoseFocus
         rowSelection={ROW_SELECTION}
         onSelectionChanged={notifySelection}

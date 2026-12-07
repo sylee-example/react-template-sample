@@ -34,3 +34,9 @@ it('삭제 표시 행은 검증하지 않고 공백은 필수 오류다', () => 
   d = toggleDelete(d, 'id', ['1']);
   expect(validateDraft(d, 'id', cols)).toEqual([]);
 });
+
+it('삭제 표시 행과 일반 행을 함께 삭제하면 모두 삭제 표시한다', () => {
+  let d = toggleDelete(base(), 'id', ['1']);
+  d = toggleDelete(d, 'id', ['1', '2']);
+  expect(toChanges(d, 'id').deleted.sort()).toEqual(['1', '2']);
+});

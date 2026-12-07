@@ -1,12 +1,14 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Card } from 'antd';
+import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
+import { App, Card } from 'antd';
 import dayjs from 'dayjs';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { isDirty, toChanges, validateDraft } from './changes';
 import { DataGrid, type DataGridHandle } from './DataGrid';
 import { defaultValues, parseSearch, toSearch } from './fieldValues';
 import { GridToolbar, type ToolbarAction } from './GridToolbar';
 import { SearchForm } from './SearchForm';
 import type { BoardApi, BoardColumn, Field, RowKey, SearchValues } from './types';
+import { useBatchEdit } from './useBatchEdit';
 import { useBoardQuery } from './useBoardQuery';
 
 export type PopupProps<T> = {
@@ -30,6 +32,9 @@ export type BoardPageProps<T, S> = {
   | { editMode: 'popup'; popupFields: Field[]; renderPopup?: (props: PopupProps<T>) => ReactNode }
 );
 
+const DISCARD_MESSAGE = '저장하지 않은 변경 내용이 있습니다. 계속하시겠습니까?';
+const NO_ERRORS: ReadonlyMap<string, string> = new Map();
+
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, index) => id === b[index]);
 
 export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
@@ -39,19 +44,124 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
   const board = useBoardQuery(queryKey, api, search as S);
   const gridRef = useRef<DataGridHandle>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [errors, setErrors] = useState(NO_ERRORS);
+  const batch = useBatchEdit(board.rows, rowId);
+  const savingRef = useRef(false);
+  const { message, modal } = App.useApp();
+  const searchKey = JSON.stringify(search);
 
-  const goSearch = (values: SearchValues) => {
-    const next = toSearch(searchFields, values);
-    // 조건이 같으면 URL이 바뀌지 않으므로 직접 다시 조회
-    if (JSON.stringify(parseSearch(searchFields, next)) === JSON.stringify(search)) board.refetch();
-    else void navigate({ to: '.', search: next as never });
+  const finishEdit = () => {
+    batch.cancel();
+    setErrors(NO_ERRORS);
   };
 
-  const selected = board.rows.filter((row) => selectedIds.includes(String(row[rowId])));
+  const confirmDiscard = () =>
+    new Promise<boolean>((resolve) => {
+      modal.confirm({
+        title: DISCARD_MESSAGE,
+        okText: '확인',
+        cancelText: '취소',
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
 
-  const actions: ToolbarAction[] = [
-    { label: '엑셀', onClick: () => gridRef.current?.exportExcel(`${title}_${dayjs().format('YYYYMMDD')}.xlsx`) },
+  // 메뉴 이동, 뒤로 가기, 새로고침 전에 확인
+  useBlocker({
+    shouldBlockFn: async () => batch.hasChanges() && !(await confirmDiscard()),
+    enableBeforeUnload: () => batch.hasChanges(),
+  });
+
+  // 검색 조건이 바뀌면 이전 조회 결과의 편집은 유효하지 않음
+  useEffect(finishEdit, [searchKey]);
+
+  const goSearch = async (values: SearchValues) => {
+    gridRef.current?.stopEditing();
+    if (batch.hasChanges() && !(await confirmDiscard())) return;
+    finishEdit();
+    const next = toSearch(searchFields, values);
+    // 조건이 같으면 URL이 바뀌지 않으므로 직접 다시 조회
+    if (JSON.stringify(parseSearch(searchFields, next)) === searchKey) board.refetch();
+    else await navigate({ to: '.', search: next as never, ignoreBlocker: true });
+  };
+
+  const save = async () => {
+    if (savingRef.current) return;
+    gridRef.current?.stopEditing(); // 입력 중인 cell 확정
+    const draft = batch.getDraft();
+    if (!draft) return;
+
+    const found = validateDraft(draft, rowId, columns);
+    setErrors(new Map(found.map((error) => [`${error.id}:${error.field}`, error.message])));
+    if (found.length) {
+      void message.error(found[0].message);
+      return;
+    }
+    if (!isDirty(draft, rowId)) {
+      finishEdit();
+      return;
+    }
+
+    savingRef.current = true;
+    try {
+      await board.save(toChanges(draft, rowId));
+      finishEdit();
+    } catch {
+      // 오류 메시지는 useBoardQuery가 표시. 편집 내용은 유지
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  const cancel = async () => {
+    gridRef.current?.stopEditing();
+    if (batch.hasChanges() && !(await confirmDiscard())) return;
+    finishEdit();
+  };
+
+  const edit = (id: string, field: keyof T & string, value: unknown) => {
+    batch.edit(id, field, value);
+    setErrors((previous) => {
+      if (!previous.has(`${id}:${field}`)) return previous;
+      const next = new Map(previous);
+      next.delete(`${id}:${field}`);
+      return next;
+    });
+  };
+
+  const selected = batch.rows.filter((row) => selectedIds.includes(String(row[rowId])));
+  const busy = board.saving || (board.loading && !batch.editing); // 조회 중 편집을 시작하면 빈 사본이 생김
+
+  const excelAction: ToolbarAction = {
+    label: '엑셀',
+    disabled: batch.editing,
+    onClick: () => gridRef.current?.exportExcel(`${title}_${dayjs().format('YYYYMMDD')}.xlsx`),
+  };
+
+  const gridActions = (newRow: () => Partial<T>): ToolbarAction[] => [
+    {
+      label: '행추가',
+      disabled: busy,
+      onClick: () => {
+        gridRef.current?.clearSortAndFilter(); // 신규 행이 정렬, 필터에 가려지지 않게
+        batch.add(newRow());
+      },
+    },
+    {
+      label: '삭제',
+      danger: true,
+      disabled: busy || selectedIds.length === 0,
+      onClick: () => batch.remove(gridRef.current?.getSelectedIds() ?? []),
+    },
+    ...(batch.editing
+      ? [
+          { label: '저장', type: 'primary' as const, loading: board.saving, onClick: () => void save() },
+          { label: '취소', disabled: board.saving, onClick: () => void cancel() },
+        ]
+      : [{ label: '수정', disabled: busy, onClick: batch.start }]),
   ];
+
+  const actions = [...(props.editMode === 'grid' ? gridActions(props.newRow) : []), excelAction];
 
   return (
     <div className='flex h-full min-h-0 flex-col gap-3'>
@@ -59,19 +169,22 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
         <SearchForm
           fields={searchFields}
           values={search}
-          onSearch={goSearch}
-          onReset={() => goSearch(defaultValues(searchFields))}
+          onSearch={(values) => void goSearch(values)}
+          onReset={() => void goSearch(defaultValues(searchFields))}
         />
       </Card>
       <GridToolbar actions={actions} extra={toolbarExtra?.(selected)} />
       <div className='min-h-[320px] flex-1'>
         <DataGrid<T>
           ref={gridRef}
-          rows={board.rows}
+          rows={batch.rows}
           columns={columns}
           rowId={rowId}
-          editing={false}
-          loading={board.loading}
+          editing={batch.editing && !board.saving}
+          loading={board.loading && !batch.editing}
+          rowStatus={batch.status}
+          errors={errors}
+          onEdit={edit}
           onSelectionChange={(ids) => setSelectedIds((previous) => (sameIds(previous, ids) ? previous : ids))}
         />
       </div>
