@@ -1,5 +1,16 @@
-import type { ColDef, EditableCallbackParams } from 'ag-grid-community';
+import type { CellClassParams, ColDef, EditableCallbackParams, HeaderClassParams } from 'ag-grid-community';
 import type { BoardColumn } from './types';
+
+type ClassValue = string | string[] | null | undefined;
+
+const classList = (value: ClassValue): string[] => (value ? ([] as string[]).concat(value) : []);
+
+// 화면에서 준 class가 kind 기본 class(엑셀 형식, 정렬)를 지우지 않게 합침
+function mergeClass<P>(base: ClassValue, custom: ClassValue | ((params: P) => ClassValue)) {
+  if (!custom) return base ?? undefined;
+  if (typeof custom === 'function') return (params: P) => [...classList(base), ...classList(custom(params))];
+  return [...classList(base), ...classList(custom)];
+}
 
 function kindDef<T>({ kind = 'text', options = [] }: BoardColumn<T>): ColDef<T> {
   if (kind === 'number') {
@@ -37,9 +48,12 @@ export function toColDefs<T>(
   return columns.map((column) => {
     // AG Grid가 모르는 속성은 제거하고 전달
     const { kind: _kind, options: _options, required: _required, validate: _validate, editable, ...colDef } = column;
+    const base = kindDef(column);
     return {
-      ...kindDef(column),
+      ...base,
       ...(colDef as ColDef<T>),
+      cellClass: mergeClass<CellClassParams<T>>(base.cellClass as ClassValue, column.cellClass),
+      headerClass: mergeClass<HeaderClassParams<T>>(base.headerClass as ClassValue, column.headerClass),
       // 편집 중에는 값 수정으로 행이 이동하거나 사라지지 않게 정렬, 필터를 잠금
       ...(editing && { sortable: false, filter: false }),
       editable:

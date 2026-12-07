@@ -68,14 +68,20 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
       });
     });
 
+  // 팝업이 열려 있으면 입력 중인 값이 있는 것으로 봄 (직접 만든 팝업은 입력 여부를 알 수 없음)
+  const hasUnsaved = () => popup !== null || batch.hasChanges();
+
   // 메뉴 이동, 뒤로 가기, 새로고침 전에 확인
   useBlocker({
-    shouldBlockFn: async () => batch.hasChanges() && !(await confirmDiscard()),
-    enableBeforeUnload: () => batch.hasChanges(),
+    shouldBlockFn: async () => hasUnsaved() && !(await confirmDiscard()),
+    enableBeforeUnload: hasUnsaved,
   });
 
-  // 검색 조건이 바뀌면 이전 조회 결과의 편집은 유효하지 않음
-  useEffect(finishEdit, [searchKey]);
+  // 검색 조건이 바뀌면 이전 조회 결과의 편집과 팝업은 유효하지 않음
+  useEffect(() => {
+    finishEdit();
+    setPopup(null);
+  }, [searchKey]);
 
   const goSearch = async (values: SearchValues) => {
     gridRef.current?.stopEditing();

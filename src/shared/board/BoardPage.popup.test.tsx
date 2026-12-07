@@ -143,3 +143,56 @@ it('검색과 팝업의 필드명이 같아도 input id가 겹치지 않는다',
   const popupInput = within(dialog).getByRole('textbox', { name: '입력 이름' });
   expect(popupInput.id).not.toBe(screen.getByLabelText('검색 이름').id);
 });
+
+const DISCARD = '저장하지 않은 변경 내용이 있습니다. 계속하시겠습니까?';
+const discardDialog = async () => {
+  const dialogs = await screen.findAllByRole('dialog');
+  return dialogs.find((dialog) => within(dialog).queryAllByText(DISCARD).length > 0)!;
+};
+
+async function openPopup() {
+  const api = createMockApi<R, { name?: string }>({
+    seed: [{ id: '1', name: 'kim', memo: '' }],
+    rowId: 'id',
+    delay: 0,
+    match: () => true,
+  });
+  const { router } = renderBoard(
+    <BoardPage<R, { name?: string }>
+      title='테스트'
+      queryKey='leave'
+      api={api}
+      searchFields={[{ name: 'name', label: '검색 이름', type: 'input' }]}
+      columns={columns}
+      rowId='id'
+      editMode='popup'
+      popupFields={popupFields}
+    />,
+  );
+  const user = userEvent.setup();
+  await screen.findByRole('gridcell', { name: 'kim' });
+  await user.click(button('생성'));
+  await user.type(within(await screen.findByRole('dialog')).getByRole('textbox', { name: '입력 이름' }), '작성중');
+  return { router, user };
+}
+
+it('팝업 입력 중 화면을 이동하면 확인하고, 취소하면 입력값을 유지한다', async () => {
+  const { router, user } = await openPopup();
+  act(() => {
+    void router.navigate({ to: '/other' } as never);
+  });
+  await user.click(within(await discardDialog()).getByRole('button', { name: '취소' }));
+
+  expect(router.state.location.pathname).toBe('/');
+  expect(screen.getByDisplayValue('작성중')).toBeInTheDocument();
+});
+
+it('팝업 입력 중 검색 조건이 바뀌면 확인 후 팝업을 닫는다', async () => {
+  const { router, user } = await openPopup();
+  act(() => {
+    void router.navigate({ to: '/', search: { name: 'kim' } as never });
+  });
+  await user.click(within(await discardDialog()).getByRole('button', { name: '확인' }));
+
+  await vi.waitFor(() => expect(screen.queryByDisplayValue('작성중')).not.toBeInTheDocument());
+});

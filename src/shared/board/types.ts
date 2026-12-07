@@ -22,7 +22,8 @@ export interface BoardApi<T, S> {
   save(changes: Changes<T>): Promise<void>; // 전부 성공하거나 전부 실패
 }
 
-export type BoardColumn<T> = ColDef<T> & {
+// valueSetter는 편집 내용을 수집하는 데 사용하므로 화면에서 지정할 수 없음
+export type BoardColumn<T> = Omit<ColDef<T>, 'valueSetter'> & {
   field: keyof T & string;
   kind?: 'text' | 'number' | 'date' | 'select'; // 기본 'text'
   options?: Option[];

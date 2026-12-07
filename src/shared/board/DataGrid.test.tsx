@@ -65,3 +65,30 @@ it('필터로 숨겨진 선택 행은 선택 목록에서 제외한다', async (
 it('엑셀 스타일 id를 정의한다', () => {
   expect(excelStyles.map((s) => s.id)).toEqual(['header', 'cell', 'excelNumber', 'excelDate', 'excelText']);
 });
+
+it('화면에서 준 cellClass, cellClassRules, tooltip을 기본 설정과 함께 적용한다', async () => {
+  type P = { id: string; price: number };
+  render(
+    <DataGrid<P>
+      ref={createRef<DataGridHandle>()}
+      rows={[{ id: '1', price: -5 }]}
+      columns={[
+        {
+          field: 'price',
+          kind: 'number',
+          cellClass: 'my-class',
+          cellClassRules: { negative: ({ value }) => Number(value) < 0 },
+          tooltipValueGetter: () => '내 tooltip',
+        },
+      ]}
+      rowId='id'
+      editing={false}
+      loading={false}
+      onSelectionChange={() => {}}
+    />,
+  );
+  const cell = await screen.findByRole('gridcell', { name: '-5' });
+  expect(cell).toHaveClass('excelNumber', 'ag-right-aligned-cell', 'my-class', 'negative');
+  const colDef = lastGridApi<P>().getColumn('price')!.getColDef();
+  expect(colDef.tooltipValueGetter?.({ data: { id: '1', price: -5 } } as never)).toBe('내 tooltip');
+});

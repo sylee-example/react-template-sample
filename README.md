@@ -96,6 +96,7 @@ export const Route = createFileRoute('/products')({ component: ProductsPage });
 | `toolbarExtra` | 화면 전용 버튼. 선택한 행을 받음 |
 | 컬럼 `required`, `validate` | grid 일괄 저장 전 검증 |
 | 컬럼 `editable: false` | 편집 불가 |
+| 컬럼 `cellClass`, `cellClassRules`, tooltip | AG Grid 설정 그대로. 기본 설정에 더해짐 (`valueSetter`는 지정 불가) |
 
 ## 특이한 화면: 부품 직접 조립
 
@@ -132,7 +133,7 @@ function ReportPage() {
 ## 동작
 
 - 검색 조건은 URL에 남는다. 새로고침과 링크 공유에도 유지된다.
-- 저장하지 않은 변경이 있으면 조회, 화면 이동, 새로고침 전에 확인한다.
+- 저장하지 않은 변경이 있거나 팝업이 열려 있으면 화면 이동과 새로고침 전에 확인한다. 조회도 변경이 있으면 확인한다.
 - 편집 모드에 들어가면([수정], [행추가], [삭제]) 정렬과 필터가 해제되고, 저장이나 취소 전까지 잠긴다.
 - [삭제]는 화면에 보이는 선택 행만 대상이다.
 - 엑셀은 화면의 데이터(정렬, 필터 반영)를 내려받는다. 스타일은 `shared/board/excelStyles.ts`.

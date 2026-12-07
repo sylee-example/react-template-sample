@@ -72,8 +72,13 @@ export function DataGrid<T>({
             data ? stateRef.current.errors?.get(`${String(data[rowId])}:${colDef.field}`) : undefined;
           return {
             ...colDef,
-            cellClassRules: { 'board-cell-error': ({ data }) => !!errorOf(data) },
-            tooltipValueGetter: ({ data }) => errorOf(data),
+            // 화면에서 준 규칙과 tooltip은 유지하고 오류 표시를 더함
+            cellClassRules: { ...colDef.cellClassRules, 'board-cell-error': ({ data }) => !!errorOf(data) },
+            tooltipField: undefined,
+            tooltipValueGetter: (params) =>
+              errorOf(params.data) ??
+              colDef.tooltipValueGetter?.(params) ??
+              (colDef.tooltipField ? params.data?.[colDef.tooltipField as unknown as keyof T] : undefined),
             // grid의 data는 직접 바꾸지 않고 변경만 알림.
             // grid event는 비동기라 저장 직전 값이 빠지므로 동기 호출되는 valueSetter를 사용
             valueSetter: ({ node, newValue }) => {
