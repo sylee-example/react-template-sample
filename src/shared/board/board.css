@@ -1,0 +1,16 @@
+.ag-row.board-row-created {
+  background-color: #f6ffed;
+}
+
+.ag-row.board-row-updated {
+  background-color: #fffbe6;
+}
+
+.ag-row.board-row-deleted {
+  background-color: #fff1f0;
+  text-decoration: line-through;
+}
+
+.ag-cell.board-cell-error {
+  border: 1px solid #ff4d4f;
+}

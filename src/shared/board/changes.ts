@@ -11,6 +11,18 @@ export type CellError = { id: string; field: string; message: string };
 
 const idOf = <T>(row: T, rowId: RowKey<T>) => String(row[rowId]);
 
+// 행마다 상태를 물으므로 rows 배열별로 ID 색인을 한 번만 생성
+const indexCache = new WeakMap<object, Map<string, unknown>>();
+
+function findRow<T>(rows: T[], rowId: RowKey<T>, id: string): T | undefined {
+  let index = indexCache.get(rows);
+  if (!index) {
+    index = new Map(rows.map((row) => [idOf(row, rowId), row]));
+    indexCache.set(rows, index);
+  }
+  return index.get(id) as T | undefined;
+}
+
 export function startDraft<T>(rows: T[], rowId: RowKey<T>): Draft<T> {
   return {
     rows,
@@ -57,7 +69,7 @@ function isChanged<T>(row: T, original: T): boolean {
 export function rowStatus<T>(draft: Draft<T>, rowId: RowKey<T>, id: string): RowStatus {
   if (draft.created.has(id)) return 'created';
   if (draft.deleted.has(id)) return 'deleted';
-  const row = draft.rows.find((item) => idOf(item, rowId) === id);
+  const row = findRow(draft.rows, rowId, id);
   const original = draft.original.get(id);
   return row && original && isChanged(row, original) ? 'updated' : 'none';
 }
