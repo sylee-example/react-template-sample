@@ -25,7 +25,7 @@ function kindDef<T>({ kind = 'text', options = [] }: BoardColumn<T>): ColDef<T> 
       valueFormatter: ({ value }) => label(value),
     };
   }
-  return { cellEditor: 'agTextCellEditor', filter: 'agTextColumnFilter' };
+  return { cellEditor: 'agTextCellEditor', filter: 'agTextColumnFilter', cellClass: 'excelText' };
 }
 
 export function toColDefs<T>(

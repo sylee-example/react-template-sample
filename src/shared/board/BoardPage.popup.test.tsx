@@ -122,3 +122,24 @@ it('renderPopup을 주면 기본 팝업 대신 렌더링한다', async () => {
   await user.click(screen.getByRole('button', { name: '직접 만든 create 팝업' }));
   expect(screen.queryByRole('button', { name: '직접 만든 create 팝업' })).not.toBeInTheDocument();
 });
+
+it('검색과 팝업의 필드명이 같아도 input id가 겹치지 않는다', async () => {
+  const api = createMockApi<R, object>({ seed: [], rowId: 'id', delay: 0, match: () => true });
+  renderBoard(
+    <BoardPage<R, object>
+      title='테스트'
+      queryKey='dup'
+      api={api}
+      searchFields={[{ name: 'name', label: '검색 이름', type: 'input' }]}
+      columns={columns}
+      rowId='id'
+      editMode='popup'
+      popupFields={popupFields}
+    />,
+  );
+  await vi.waitFor(() => expect(button('생성')).toBeEnabled());
+  await userEvent.click(button('생성'));
+  const dialog = await screen.findByRole('dialog');
+  const popupInput = within(dialog).getByRole('textbox', { name: '입력 이름' });
+  expect(popupInput.id).not.toBe(screen.getByLabelText('검색 이름').id);
+});

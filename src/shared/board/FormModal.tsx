@@ -34,6 +34,7 @@ export function FormModal<T>({ title, fields, mode, row, saving, onSubmit, onClo
     >
       <Form
         form={form}
+        name='popup' // 검색 form과 input id가 겹치지 않게
         layout='vertical'
         initialValues={toFormValues(fields, row ?? defaultValues(fields))}
         onFinish={(input: Record<string, unknown>) =>

@@ -63,5 +63,5 @@ it('필터로 숨겨진 선택 행은 선택 목록에서 제외한다', async (
 });
 
 it('엑셀 스타일 id를 정의한다', () => {
-  expect(excelStyles.map((s) => s.id)).toEqual(['header', 'cell', 'excelNumber', 'excelDate']);
+  expect(excelStyles.map((s) => s.id)).toEqual(['header', 'cell', 'excelNumber', 'excelDate', 'excelText']);
 });

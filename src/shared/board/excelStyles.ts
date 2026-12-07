@@ -15,4 +15,5 @@ export const excelStyles: ExcelStyle[] = [
   { id: 'cell', alignment: { vertical: 'Center' }, borders },
   { id: 'excelNumber', numberFormat: { format: '#,##0' } },
   { id: 'excelDate', alignment: { horizontal: 'Center', vertical: 'Center' } },
+  { id: 'excelText', dataType: 'String' }, // '001' 같은 코드값이 숫자로 바뀌지 않게
 ];

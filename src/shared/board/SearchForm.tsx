@@ -27,7 +27,7 @@ export function SearchForm({ fields, values, onSearch, onReset }: SearchFormProp
   };
 
   return (
-    <Form form={form} layout='vertical' onFinish={(input: Record<string, unknown>) => onSearch(fromFormValues(fields, input))}>
+    <Form form={form} name='search' layout='vertical' onFinish={(input: Record<string, unknown>) => onSearch(fromFormValues(fields, input))}>
       <Row gutter={12} align='bottom'>
         {fields.map((field) => (
           <Col key={field.name} xs={24} sm={12} lg={6}>
