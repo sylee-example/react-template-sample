@@ -1,6 +1,6 @@
 import type { ColDef, GridApi, RowClassParams, RowSelectionOptions } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import './agGridSetup';
 import './board.css';
 import { toColDefs } from './columns';
@@ -16,7 +16,6 @@ const ROW_SELECTION: RowSelectionOptions = { mode: 'multiRow', selectAll: 'filte
 export type DataGridHandle = {
   stopEditing: () => void;
   getSelectedIds: () => string[];
-  clearSortAndFilter: () => void;
   exportExcel: (fileName: string) => void;
 };
 
@@ -24,7 +23,8 @@ type DataGridProps<T> = {
   rows: T[]; // 내용이 바뀔 때만 새 배열이어야 함
   columns: BoardColumn<T>[];
   rowId: RowKey<T>;
-  editing: boolean;
+  editing: boolean; // 편집 모드. 정렬, 필터가 해제되고 잠김
+  saving?: boolean; // 저장 중에는 cell 수정 불가
   loading: boolean;
   rowStatus?: (id: string) => RowStatus;
   errors?: ReadonlyMap<string, string>; // key: `${id}:${field}`
@@ -47,6 +47,7 @@ export function DataGrid<T>({
   columns,
   rowId,
   editing,
+  saving,
   loading,
   rowStatus,
   errors,
@@ -65,7 +66,7 @@ export function DataGrid<T>({
 
   const columnDefs = useMemo(
     () =>
-      toColDefs(columns, editing, (data) => statusOf(String(data[rowId])) === 'deleted').map(
+      toColDefs(columns, editing, (data) => statusOf(String(data[rowId])) === 'deleted', saving).map(
         (colDef): ColDef<T> => {
           const errorOf = (data: T | undefined) =>
             data ? stateRef.current.errors?.get(`${String(data[rowId])}:${colDef.field}`) : undefined;
@@ -82,7 +83,7 @@ export function DataGrid<T>({
           };
         },
       ),
-    [columns, editing, rowId],
+    [columns, editing, saving, rowId],
   );
 
   const rowClassRules = useMemo(
@@ -119,15 +120,20 @@ export function DataGrid<T>({
     gridRef.current?.api?.refreshCells({ force: true });
   }, [errors]);
 
+  // 편집 모드에 들어가면 걸려 있던 정렬, 필터를 해제.
+  // 컬럼 설정이 바뀌기 전에 실행되도록 layout effect 사용
+  useLayoutEffect(() => {
+    const api = gridRef.current?.api;
+    if (!editing || !api) return;
+    api.setFilterModel(null);
+    api.applyColumnState({ defaultState: { sort: null } });
+  }, [editing]);
+
   useImperativeHandle(
     ref,
     () => ({
       stopEditing: () => gridRef.current?.api.stopEditing(),
       getSelectedIds: () => (gridRef.current ? visibleSelectedIds(gridRef.current.api) : []),
-      clearSortAndFilter: () => {
-        gridRef.current?.api.setFilterModel(null);
-        gridRef.current?.api.applyColumnState({ defaultState: { sort: null } });
-      },
       exportExcel: (fileName) => {
         const api = gridRef.current?.api;
         api?.exportDataAsExcel({

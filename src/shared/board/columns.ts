@@ -32,6 +32,7 @@ export function toColDefs<T>(
   columns: BoardColumn<T>[],
   editing: boolean,
   isLocked: (data: T) => boolean = () => false,
+  saving = false,
 ): ColDef<T>[] {
   return columns.map((column) => {
     // AG Grid가 모르는 속성은 제거하고 전달
@@ -39,8 +40,10 @@ export function toColDefs<T>(
     return {
       ...kindDef(column),
       ...(colDef as ColDef<T>),
+      // 편집 중에는 값 수정으로 행이 이동하거나 사라지지 않게 정렬, 필터를 잠금
+      ...(editing && { sortable: false, filter: false }),
       editable:
-        editing && editable !== false
+        editing && !saving && editable !== false
           ? (params: EditableCallbackParams<T>) =>
               !!params.data && !isLocked(params.data) && (typeof editable === 'function' ? editable(params) : true)
           : false,

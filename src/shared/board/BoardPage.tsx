@@ -172,10 +172,7 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
     {
       label: '행추가',
       disabled: busy,
-      onClick: () => {
-        gridRef.current?.clearSortAndFilter(); // 신규 행이 정렬, 필터에 가려지지 않게
-        batch.add(newRow());
-      },
+      onClick: () => batch.add(newRow()),
     },
     {
       label: '삭제',
@@ -235,7 +232,8 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
           rows={batch.rows}
           columns={columns}
           rowId={rowId}
-          editing={batch.editing && !board.saving}
+          editing={batch.editing}
+          saving={board.saving}
           loading={board.loading && !batch.editing}
           rowStatus={batch.status}
           errors={errors}

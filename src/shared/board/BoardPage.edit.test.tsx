@@ -203,3 +203,45 @@ it('저장 중에는 편집할 수 없다', async () => {
   expect(screen.queryByDisplayValue('kim2')).not.toBeInTheDocument();
   await viewMode();
 });
+
+const sortable = () => lastGridApi<R>().getColumn('name')!.isSortable();
+const filterable = () => lastGridApi<R>().getColumn('name')!.isFilterAllowed();
+const rowNames = () => {
+  const names: string[] = [];
+  lastGridApi<R>().forEachNodeAfterFilterAndSort((node) => names.push(node.data!.name));
+  return names;
+};
+
+it('편집 모드에서는 걸려 있던 정렬, 필터를 해제하고 잠근다', async () => {
+  const { user } = await setup();
+  await act(async () => {
+    lastGridApi<R>().applyColumnState({ state: [{ colId: 'name', sort: 'desc' }] });
+    await lastGridApi<R>().setColumnFilterModel('name', { filterType: 'text', type: 'equals', filter: 'kim' });
+    lastGridApi<R>().onFilterChanged();
+  });
+  expect(rowNames()).toEqual(['kim']);
+
+  await user.click(button('수정'));
+
+  await vi.waitFor(() => expect(rowNames()).toEqual(['kim', 'lee']));
+  expect(sortable()).toBe(false);
+  expect(filterable()).toBe(false);
+  await user.click(screen.getByRole('columnheader', { name: /이름/ }));
+  expect(rowNames()).toEqual(['kim', 'lee']);
+
+  await user.click(button('취소'));
+  await vi.waitFor(() => expect(sortable()).toBe(true));
+  expect(filterable()).toBe(true);
+});
+
+it('저장 중에도 정렬, 필터는 잠겨 있다', async () => {
+  const { user } = await setup(makeApi(100));
+
+  await user.click(button('수정'));
+  setCell('1', 'kim2');
+  await user.click(button('저장'));
+
+  expect(sortable()).toBe(false);
+  expect(filterable()).toBe(false);
+  await viewMode();
+});
