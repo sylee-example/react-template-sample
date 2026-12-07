@@ -92,6 +92,7 @@ export const Route = createFileRoute('/products')({ component: ProductsPage });
 | prop | 용도 |
 |---|---|
 | `editMode='popup'` + `popupFields` | 팝업 입력 후 바로 저장 |
+| `singleClickEdit` | grid 편집 모드에서 한 번 클릭으로 입력 시작 (기본: double click). 컬럼 하나에만 주려면 컬럼에 `singleClickEdit: true` |
 | `renderPopup` | 직접 만든 팝업 사용 (`mode`, `row`, `saving`, `onSubmit`, `onClose`를 받음) |
 | `toolbarExtra` | 화면 전용 버튼. 선택한 행을 받음 |
 | 컬럼 `required`, `validate` | grid 일괄 저장 전 검증 |

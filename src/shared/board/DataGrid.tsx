@@ -25,6 +25,7 @@ type DataGridProps<T> = {
   rowId: RowKey<T>;
   editing: boolean; // 편집 모드. 정렬, 필터가 해제되고 잠김
   saving?: boolean; // 저장 중에는 cell 수정 불가
+  singleClickEdit?: boolean; // 편집 모드에서 한 번 클릭으로 입력 시작 (기본: double click)
   loading: boolean;
   rowStatus?: (id: string) => RowStatus;
   errors?: ReadonlyMap<string, string>; // key: `${id}:${field}`
@@ -48,6 +49,7 @@ export function DataGrid<T>({
   rowId,
   editing,
   saving,
+  singleClickEdit = false,
   loading,
   rowStatus,
   errors,
@@ -162,6 +164,7 @@ export function DataGrid<T>({
         getRowId={({ data }) => String(data[rowId])}
         loading={loading}
         stopEditingWhenCellsLoseFocus
+        singleClickEdit={singleClickEdit}
         rowSelection={ROW_SELECTION}
         onSelectionChanged={notifySelection}
         onFilterChanged={notifySelection}

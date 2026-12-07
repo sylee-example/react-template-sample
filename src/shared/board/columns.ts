@@ -29,8 +29,9 @@ function kindDef<T>({ kind = 'text', options = [] }: BoardColumn<T>): ColDef<T> 
   if (kind === 'select') {
     const label = (value: unknown) => options.find((option) => option.value === value)?.label ?? String(value ?? '');
     return {
-      cellEditor: 'agSelectCellEditor',
-      cellEditorParams: { values: options.map((option) => option.value) },
+      // 입력을 시작하면 바로 목록이 열려 한 번 클릭 편집에서도 추가 클릭이 필요 없음
+      cellEditor: 'agRichSelectCellEditor',
+      cellEditorParams: { values: options.map((option) => option.value), formatValue: label },
       filter: 'agSetColumnFilter',
       filterParams: { valueFormatter: ({ value }: { value: unknown }) => label(value) },
       valueFormatter: ({ value }) => label(value),

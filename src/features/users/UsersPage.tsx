@@ -48,6 +48,7 @@ export function UsersPage() {
       rowId='id'
       editMode='grid'
       newRow={newUser}
+      singleClickEdit
     />
   );
 }

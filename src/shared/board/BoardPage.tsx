@@ -29,7 +29,7 @@ export type BoardPageProps<T, S> = {
   rowId: RowKey<T>;
   toolbarExtra?: (selected: T[]) => ReactNode;
 } & (
-  | { editMode: 'grid'; newRow: () => Partial<T> }
+  | { editMode: 'grid'; newRow: () => Partial<T>; singleClickEdit?: boolean }
   | { editMode: 'popup'; popupFields: Field[]; renderPopup?: (props: PopupProps<T>) => ReactNode }
 );
 
@@ -240,6 +240,7 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
           rowId={rowId}
           editing={batch.editing}
           saving={board.saving}
+          singleClickEdit={props.editMode === 'grid' && props.singleClickEdit}
           loading={board.loading && !batch.editing}
           rowStatus={batch.status}
           errors={errors}

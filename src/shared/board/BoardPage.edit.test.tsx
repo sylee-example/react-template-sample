@@ -23,7 +23,7 @@ const makeApi = (delay = 0) =>
     match: (r, s) => !s.name || r.name.includes(s.name),
   });
 
-async function setup(api: BoardApi<R, S> = makeApi()) {
+async function setup(api: BoardApi<R, S> = makeApi(), singleClickEdit?: boolean) {
   const view = renderBoard(
     <BoardPage<R, S>
       title='테스트'
@@ -34,6 +34,7 @@ async function setup(api: BoardApi<R, S> = makeApi()) {
       rowId='id'
       editMode='grid'
       newRow={() => ({ name: '' })}
+      singleClickEdit={singleClickEdit}
     />,
   );
   await screen.findByRole('gridcell', { name: 'lee' });
@@ -244,4 +245,23 @@ it('저장 중에도 정렬, 필터는 잠겨 있다', async () => {
   expect(sortable()).toBe(false);
   expect(filterable()).toBe(false);
   await viewMode();
+});
+
+it('singleClickEdit이면 한 번 클릭으로 입력을 시작한다', async () => {
+  const { user } = await setup(makeApi(), true);
+  await user.click(cell('kim')!);
+  expect(screen.queryByDisplayValue('kim')).not.toBeInTheDocument(); // 조회 모드에서는 수정 불가
+
+  await user.click(button('수정'));
+  await user.click(cell('kim')!);
+  expect(await screen.findByDisplayValue('kim')).toBeInTheDocument();
+});
+
+it('기본값은 한 번 클릭으로 입력을 시작하지 않는다', async () => {
+  const { user } = await setup();
+  await user.click(button('수정'));
+  await user.click(cell('kim')!);
+  expect(screen.queryByDisplayValue('kim')).not.toBeInTheDocument();
+  await user.dblClick(cell('kim')!);
+  expect(await screen.findByDisplayValue('kim')).toBeInTheDocument();
 });
