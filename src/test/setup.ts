@@ -15,6 +15,8 @@ window.matchMedia = (query: string) =>
     dispatchEvent: () => false,
   }) as MediaQueryList;
 
+window.scrollTo = () => {};
+
 window.ResizeObserver = class {
   observe() {}
   unobserve() {}
