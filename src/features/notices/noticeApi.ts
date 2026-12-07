@@ -21,6 +21,7 @@ const seed: Notice[] = Array.from({ length: 20 }, (_, index) => ({
 export const noticeApi = createMockApi<Notice, NoticeSearch>({
   seed,
   rowId: 'id',
+  createDefaults: () => ({ createdAt: new Date().toLocaleDateString('sv-SE') }), // YYYY-MM-DD
   match: (notice, { title, category }) =>
     (!title || notice.title.includes(title)) && (!category || notice.category === category),
 });

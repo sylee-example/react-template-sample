@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isDirty, toChanges, validateDraft } from './changes';
 import { DataGrid, type DataGridHandle } from './DataGrid';
 import { defaultValues, parseSearch, toSearch } from './fieldValues';
+import { FormModal } from './FormModal';
 import { GridToolbar, type ToolbarAction } from './GridToolbar';
 import { SearchForm } from './SearchForm';
 import type { BoardApi, BoardColumn, Field, RowKey, SearchValues } from './types';
@@ -45,6 +46,7 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
   const gridRef = useRef<DataGridHandle>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [errors, setErrors] = useState(NO_ERRORS);
+  const [popup, setPopup] = useState<{ mode: 'create' | 'edit'; row?: T } | null>(null);
   const batch = useBatchEdit(board.rows, rowId);
   const savingRef = useRef(false);
   const { message, modal } = App.useApp();
@@ -129,6 +131,34 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
     });
   };
 
+  // 팝업 저장. 실패하면 팝업과 입력값을 유지
+  const submitPopup = async (values: Partial<T>) => {
+    if (!popup || savingRef.current) return;
+    savingRef.current = true;
+    try {
+      await board.save(
+        popup.row
+          ? { created: [], updated: [{ ...popup.row, ...values }], deleted: [] }
+          : { created: [values], updated: [], deleted: [] },
+      );
+      setPopup(null);
+    } catch {
+      // 오류 메시지는 useBoardQuery가 표시
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  const confirmDelete = () => {
+    const ids = gridRef.current?.getSelectedIds() ?? [];
+    modal.confirm({
+      title: `${ids.length}건을 삭제하시겠습니까?`,
+      okText: '확인',
+      cancelText: '취소',
+      onOk: () => board.save({ created: [], updated: [], deleted: ids }).catch(() => {}),
+    });
+  };
+
   const selected = batch.rows.filter((row) => selectedIds.includes(String(row[rowId])));
   const busy = board.saving || (board.loading && !batch.editing); // 조회 중 편집을 시작하면 빈 사본이 생김
 
@@ -161,7 +191,32 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
       : [{ label: '수정', disabled: busy, onClick: batch.start }]),
   ];
 
-  const actions = [...(props.editMode === 'grid' ? gridActions(props.newRow) : []), excelAction];
+  const popupActions: ToolbarAction[] = [
+    { label: '생성', type: 'primary', disabled: busy, onClick: () => setPopup({ mode: 'create' }) },
+    {
+      label: '수정',
+      disabled: busy || selected.length !== 1,
+      onClick: () => setPopup({ mode: 'edit', row: selected[0] }),
+    },
+    { label: '삭제', danger: true, disabled: busy || selected.length === 0, onClick: confirmDelete },
+  ];
+
+  const actions = [...(props.editMode === 'grid' ? gridActions(props.newRow) : popupActions), excelAction];
+
+  const renderPopup = () => {
+    if (!popup || props.editMode !== 'popup') return null;
+    const popupProps: PopupProps<T> = {
+      ...popup,
+      saving: board.saving,
+      onSubmit: (values) => void submitPopup(values),
+      onClose: () => setPopup(null),
+    };
+    return props.renderPopup ? (
+      props.renderPopup(popupProps)
+    ) : (
+      <FormModal<T> {...popupProps} title={title} fields={props.popupFields} />
+    );
+  };
 
   return (
     <div className='flex h-full min-h-0 flex-col gap-3'>
@@ -188,6 +243,7 @@ export function BoardPage<T, S>(props: BoardPageProps<T, S>) {
           onSelectionChange={(ids) => setSelectedIds((previous) => (sameIds(previous, ids) ? previous : ids))}
         />
       </div>
+      {renderPopup()}
     </div>
   );
 }

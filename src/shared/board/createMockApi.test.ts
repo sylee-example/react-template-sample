@@ -31,3 +31,9 @@ it("값이 '실패'이면 저장에 실패한다", async () => {
     '저장에 실패했습니다.',
   );
 });
+
+it('createDefaults로 서버가 채우는 값을 흉내 낸다', async () => {
+  const api = createMockApi<R, object>({ seed: [], rowId: 'id', delay: 0, match: () => true, createDefaults: () => ({ name: '기본' }) });
+  await api.save({ created: [{}], updated: [], deleted: [] });
+  expect((await api.list({}))[0].name).toBe('기본');
+});
